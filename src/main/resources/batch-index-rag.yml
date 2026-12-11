@@ -1,0 +1,66 @@
+# simca-ai-Batch-index-RAG: mismas variables de entorno que simca-ai-callcenter-assistant (BD, Qdrant, modelo),
+# para que el batch escriba exactamente en la misma colección y con el mismo modelo que el servicio en vivo.
+# Credenciales por variables de entorno, nunca en este archivo.
+
+spring:
+  application:
+    name: simca-ai-Batch-index-RAG
+  main:
+    banner-mode: off            # el jar del servicio trae su banner.txt
+  flyway:
+    enabled: false              # las migraciones las aplica el servicio, no el batch
+
+  # BD SIMCA-AI: IA_SOLICITUD (candidatos y registro de cada indexación) e IA_SOLICITUD_AGENTE (el análisis).
+  datasource:
+    url: jdbc:sqlserver://${SIMCA_AI_DB_HOST:${SIMCA_DB_HOST:localhost}}:${SIMCA_AI_DB_PORT:${SIMCA_DB_PORT:1433}};databaseName=${SIMCA_AI_DB_NAME:SIMCA-AI};encrypt=true;trustServerCertificate=true
+    username: ${SIMCA_AI_DB_USER:${SIMCA_DB_USER}}
+    password: ${SIMCA_AI_DB_PASSWORD:${SIMCA_DB_PASSWORD}}
+    hikari:
+      maximum-pool-size: 3
+
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non-null   # igual que el servicio: el payload que queda en TX_ENTRADA sale igual
+
+simca:
+  # BD de SIMCa, solo lectura: ACCESS_REPORT (decisión del supervisor) y participantes (para seudonimizar).
+  bd-simca:
+    url: jdbc:sqlserver://${SIMCA_DB_HOST:localhost}:${SIMCA_DB_PORT:1433};databaseName=${SIMCA_DB_NAME:SIMCA-dev2};encrypt=true;trustServerCertificate=true;applicationIntent=ReadOnly
+    username: ${SIMCA_DB_USER}
+    password: ${SIMCA_DB_PASSWORD}
+    hikari:
+      maximum-pool-size: 3
+      read-only: true
+
+  batch:
+    limite: 0                   # 0 = sin límite; se cambia por corrida con --limite=N
+
+  callcenter:
+    max-intentos: 3             # reintentos de una indexación dentro de la misma corrida
+    precedentes:
+      habilitado: true          # el batch siempre indexa (en el servicio va por SIMCA_PRECEDENTES_HABILITADO)
+      # Lo siguiente debe ser IGUAL al application.yml del servicio: si cambia el modelo o la colección,
+      # los vectores del batch y los del servicio dejan de ser comparables.
+      coleccion: precedentes_callcenter
+      max-chars-texto: 1200
+      usuario-servicio:
+        id-persona: 0
+        login: simca-ai-callcenter-assistant   # así el payload queda con origen=HISTORICO
+        email: simca-ai-callcenter-assistant@noreply.invalid
+      modelo:
+        nombre: multilingual-e5-base
+        modelo-uri: ${SIMCA_PRECEDENTES_MODELO_URI:https://huggingface.co/intfloat/multilingual-e5-base/resolve/main/onnx/model.onnx}
+        tokenizador-uri: ${SIMCA_PRECEDENTES_TOKENIZADOR_URI:https://huggingface.co/intfloat/multilingual-e5-base/resolve/main/onnx/tokenizer.json}
+        prefijo: "query: "
+        cache-directorio: ${SIMCA_MODELOS_DIR:}   # vacío = ~/.simca-ai/modelos (la misma caché del servicio)
+        max-tokens: 512
+      qdrant:
+        host: ${QDRANT_HOST:localhost}
+        puerto: ${QDRANT_PORT:6334}
+        api-key: ${QDRANT_API_KEY:}
+        usar-tls: false
+
+logging:
+  level:
+    com.simca.ai: INFO
