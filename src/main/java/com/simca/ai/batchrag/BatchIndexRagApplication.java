@@ -25,7 +25,7 @@ import com.simca.ai.callcenter.privacidad.Seudonimizador;
 /**
  * Batch que indexa en Qdrant los análisis del call center que todavía no tienen precedente (vector).
  * <p>
- * Es un programa main (como un JCL de un solo job): arranca, recorre los referidos, indexa los que faltan, imprime el
+ * Es un programa main: arranca, recorre los referidos, indexa los que faltan, imprime el
  * reporte y termina con código de salida (0 bien, 1 si hubo errores). No levanta servidor web ni puerto.
  * <p>
  * Reutiliza por inyección las clases de simca-ai-callcenter-assistant: Spring arma su propio contexto dentro de esta
